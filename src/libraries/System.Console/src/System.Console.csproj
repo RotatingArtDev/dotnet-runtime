@@ -45,17 +45,6 @@
              Link="Common\Interop\Unix\Interop.Libraries.cs" />
   </ItemGroup>
 
-  <!-- Android -->
-  <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'android'">
-    <Compile Include="System\ConsolePal.Android.cs" />
-    <Compile Include="$(CommonPath)Interop\Android\Interop.Logcat.cs">
-      <Link>Common\Interop\Android\Interop.Logcat.cs</Link>
-    </Compile>
-    <Compile Include="$(CommonPath)Interop\Android\Interop.Libraries.cs">
-      <Link>Common\Interop\Android\Interop.Libraries.cs</Link>
-    </Compile>
-  </ItemGroup>
-
   <!-- Browser -->
   <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'browser'">
     <Compile Include="System\ConsolePal.WebAssembly.cs" />
@@ -198,8 +187,8 @@
              Link="Common\System\IO\Win32Marshal.cs" />
   </ItemGroup>
 
-  <!-- Unix -->
-  <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'unix'">
+  <!-- Unix and Android -->
+  <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'unix' or '$(TargetPlatformIdentifier)' == 'android'">
     <Compile Include="System\ConsolePal.Unix.cs" />
     <Compile Include="System\ConsolePal.Unix.ConsoleStream.cs" />
     <Compile Include="System\TerminalFormatStrings.cs" />
@@ -229,7 +218,9 @@
              Link="Common\Interop\Unix\Interop.Close.cs" />
     <Compile Include="$(CommonPath)Interop\Unix\System.Native\Interop.Dup.cs"
              Link="Common\Interop\Unix\Interop.Dup.cs" />
+    <Compile Include="Interop.FileDescriptors.Android.cs" Condition="'$(TargetPlatformIdentifier)' == 'android'" />
     <Compile Include="$(CommonPath)Interop\Unix\System.Native\Interop.FileDescriptors.cs"
+             Condition="'$(TargetPlatformIdentifier)' == 'unix'"
              Link="Common\Interop\Unix\Interop.FileDescriptors.cs" />
     <Compile Include="$(CommonPath)Interop\Unix\System.Native\Interop.FLock.cs"
              Link="Common\Interop\Unix\Interop.FLock.cs" />

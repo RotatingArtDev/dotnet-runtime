@@ -346,13 +346,19 @@ namespace System.IO
                 {
                     // Read in bytes
                     byte* bufPtr = stackalloc byte[BytesToBeRead];
-                    int result = ReadStdin(bufPtr, BytesToBeRead);
-                    if (result > 0)
+                    // A terminal read can end partway through a multibyte character.
+                    // Don't let the key parser consume stale data while the decoder waits.
+                    int result;
+                    while ((result = ReadStdin(bufPtr, BytesToBeRead)) > 0)
                     {
-                        // Append them
                         AppendExtraBuffer(new ReadOnlySpan<byte>(bufPtr, result));
+                        if (!IsUnprocessedBufferEmpty())
+                        {
+                            break;
+                        }
                     }
-                    else
+
+                    if (result <= 0)
                     {
                         // Could be empty if EOL entered on its own.  Pick one of the EOL characters we have,
                         // or just use 0 if none are available.

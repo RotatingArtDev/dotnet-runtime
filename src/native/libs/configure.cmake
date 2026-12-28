@@ -223,10 +223,17 @@ check_symbol_exists(
     sys/uio.h
     HAVE_PWRITEV)
 
-check_symbol_exists(
-    ioctl
-    sys/ioctl.h
-    HAVE_IOCTL)
+# Bionic overloads ioctl, so taking its address with check_symbol_exists is ambiguous.
+check_c_source_compiles(
+    "
+    #include <sys/ioctl.h>
+    int main(void)
+    {
+        struct winsize size;
+        return ioctl(0, TIOCGWINSZ, &size);
+    }
+    "
+    HAVE_IOCTL_TIOCGWINSZ)
 
 check_symbol_exists(
     sched_getaffinity
@@ -251,11 +258,6 @@ check_symbol_exists(
 check_include_files(
     gnu/lib-names.h
     HAVE_GNU_LIBNAMES_H)
-
-check_symbol_exists(
-    TIOCGWINSZ
-    "sys/ioctl.h"
-    HAVE_TIOCGWINSZ)
 
 check_symbol_exists(
     cfsetspeed

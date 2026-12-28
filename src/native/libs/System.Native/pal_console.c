@@ -23,7 +23,7 @@ int32_t SystemNative_GetWindowSize(intptr_t fd, WinSize* windowSize)
 {
     assert(windowSize != NULL);
 
-#if HAVE_IOCTL && HAVE_TIOCGWINSZ
+#if HAVE_IOCTL_TIOCGWINSZ
     int error = ioctl(ToFileDescriptor(fd), TIOCGWINSZ, windowSize);
 
     if (error != 0)

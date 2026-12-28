@@ -671,7 +671,10 @@ namespace System
         /// </summary>
         public static bool IsInputRedirectedCore()
         {
-            return IsHandleRedirected(Interop.Sys.FileDescriptors.STDIN_FILENO);
+            // Native terminal reads and termios always use fd 0. An Android host's
+            // separate input descriptor must use the stream path even if it is a tty.
+            SafeFileHandle input = Interop.Sys.FileDescriptors.STDIN_FILENO;
+            return input.DangerousGetHandle() != 0 || IsHandleRedirected(input);
         }
 
         /// <summary>Gets whether Console.Out is redirected.
