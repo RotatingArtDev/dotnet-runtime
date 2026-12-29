@@ -12,6 +12,7 @@ readonly versions_props_path="$repo_root/eng/Versions.props"
 readonly build_script_path="$repo_root/build.sh"
 
 config="Release"
+package_only=false
 extra_args=()
 
 stabilize_package_version="${ANDROID_STABILIZE_PACKAGE_VERSION:-true}"
@@ -30,6 +31,11 @@ usage() {
   cat <<'EOF'
 Usage:
   ./build-android-arm64-coreclr-hostfxr.sh [Debug|Release|Checked] [additional build.sh args...]
+  ./build-android-arm64-coreclr-hostfxr.sh --package-only [Debug|Release|Checked]
+
+Output:
+  <layout root>.zip (runtime.json + runtime.tar.xz), ready to import in RAL.
+  --package-only rebuilds the layout from existing corehost and NuGet artifacts.
 
 Examples:
   ./build-android-arm64-coreclr-hostfxr.sh
@@ -73,6 +79,10 @@ require_dir() {
 }
 
 parse_args() {
+  if [[ "${1:-}" == "--package-only" ]]; then
+    package_only=true
+    shift
+  fi
   if [[ $# -gt 0 ]]; then
     case "$1" in
       Debug|Release|Checked)
@@ -86,6 +96,9 @@ parse_args() {
     esac
   fi
 
+  if $package_only && [[ $# -gt 0 ]]; then
+    die "--package-only accepts only a build configuration."
+  fi
   extra_args=("$@")
 }
 
@@ -119,16 +132,21 @@ resolve_android_toolchain() {
 validate_environment() {
   local java_version_output
 
-  require_command java
   require_command rg
   require_command jq
   require_command tar
   require_command xz
+  require_command zip
   require_command unzip
+  require_file "$versions_props_path"
+
   require_dir "$ANDROID_SDK_ROOT"
   require_dir "$ANDROID_NDK_ROOT"
+  if $package_only; then
+    return
+  fi
+  require_command java
   [[ -x "$build_script_path" ]] || die "build.sh not found or not executable at: $build_script_path"
-  require_file "$versions_props_path"
 
   java_version_output="$(java -version 2>&1 | head -n 1 || true)"
   if [[ "$java_version_output" != *'"23.'* ]]; then
@@ -235,7 +253,7 @@ resolve_runtime_pack_metadata() {
   host_dir="$repo_root/artifacts/bin/${target_os}-${target_arch}.${config}/corehost"
   fxr_dir="$layout_root/host/fxr/$runtime_version"
   shared_dir="$layout_root/shared/Microsoft.NETCore.App/$runtime_version"
-  layout_archive_path="${layout_root}.tar.xz"
+  layout_archive_path="${layout_root}.zip"
 }
 
 extract_runtime_pack_file() {
@@ -351,31 +369,35 @@ create_dotnet_layout() {
   echo "Runtime config:    $shared_dir/Microsoft.NETCore.App.runtimeconfig.json"
 }
 
-create_layout_archive() {
-  local archive_entries=()
+create_layout_archive() (
+  local staging library
 
-  log_step "Creating layout archive"
+  log_step "Creating RAL runtime package"
+  require_file "$fxr_dir/libhostfxr.so"
+  for library in libcoreclr.so libclrjit.so libhostpolicy.so libSystem.Native.so libSystem.Security.Cryptography.Native.Android.so; do
+    require_file "$shared_dir/$library"
+  done
 
-  require_dir "$layout_root"
+  # Use a fresh archive so an existing ZIP cannot retain stale entries.
+  staging="$(mktemp -d "${layout_root}.pack.XXXXXXXX")"
+  trap 'rm -rf -- "$staging"' EXIT
+  jq -n --arg version "$runtime_version" '{
+    schemaVersion: 1,
+    type: "CORECLR",
+    version: $version,
+    abi: "arm64-v8a",
+    name: (".NET " + $version + " Runtime")
+  }' > "$staging/runtime.json"
 
-  rm -f "$layout_archive_path"
+  tar --sort=name --owner=0 --group=0 --numeric-owner \
+    -cJf "$staging/runtime.tar.xz" -C "$layout_root" dotnet host shared
   (
-    cd "$layout_root"
-    shopt -s nullglob
-    archive_entries=( * )
-    [[ ${#archive_entries[@]} -gt 0 ]] || die "Layout directory is empty: $layout_root"
-
-    tar \
-      --sort=name \
-      --owner=0 \
-      --group=0 \
-      --numeric-owner \
-      -cJf "$layout_archive_path" \
-      "${archive_entries[@]}"
+    cd "$staging"
+    zip -q -0 -X runtime.zip runtime.json runtime.tar.xz
   )
-
-  echo "Layout archive:    $layout_archive_path"
-}
+  mv -f -- "$staging/runtime.zip" "$layout_archive_path"
+  echo "RAL package:       $layout_archive_path"
+)
 
 print_completion_summary() {
   echo
@@ -392,10 +414,11 @@ main() {
   print_environment_summary
 
   cd "$repo_root"
-
-  build_coreclr_runtime
-  build_host_native
-  build_runtime_pack
+  if ! $package_only; then
+    build_coreclr_runtime
+    build_host_native
+    build_runtime_pack
+  fi
 
   resolve_runtime_pack_metadata
   create_dotnet_layout

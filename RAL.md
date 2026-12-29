@@ -44,6 +44,8 @@ bool configureConsole(const int input[2], const int output[2], const int error[2
 
 ## 构建与验证
 
-设置 `ANDROID_SDK_ROOT` 和 `ANDROID_NDK_ROOT` 后，在仓库根目录运行 `./build-android-arm64-coreclr-hostfxr.sh`。构建产物为 `artifacts/layout/android-arm64-dotnet.tar.xz`。请部署整套运行时，信号处理和窗口尺寸查询还依赖 CoreLib 与 `libSystem.Native.so` 的修改。
+设置 `ANDROID_SDK_ROOT`（Android SDK）和 `ANDROID_NDK_ROOT`（NDK 版本目录），在仓库根目录运行 `./build-android-arm64-coreclr-hostfxr.sh Release`。未设置 `ANDROID_NDK_ROOT` 时，脚本会选择 `$ANDROID_SDK_ROOT/ndk` 下的最新版本。已有同一配置的 corehost 和 NuGet 构建产物时，可运行 `./build-android-arm64-coreclr-hostfxr.sh --package-only Release` 仅重新生成布局和导入包。
+
+在启动器的 CoreCLR 版本管理页直接导入 `artifacts/layout/android-arm64-dotnet.zip`（自定义布局时为 `${ANDROID_LAYOUT_ROOT}.zip`）。ZIP 以 STORE 模式保存 `runtime.json` 和 `runtime.tar.xz`，清单版本与包内的 `host/fxr`、`shared/Microsoft.NETCore.App` 目录一致。请部署整套运行时，信号处理和窗口尺寸查询还依赖 CoreLib 与 `libSystem.Native.so` 的修改。
 
 已在 Android ARM64 真机上用独立 CoreCLR 验证管道输入输出、EOF、UTF-8 分段输入、PTY 按键、ANSI 颜色、窗口尺寸变化和 Ctrl+C。启动器内嵌 CoreCLR 时，还需确认宿主进程的标准流和信号处理配置。
